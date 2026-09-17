@@ -41,6 +41,49 @@ func TestTokenHandlerAddsGroupsToBothTokens(t *testing.T) {
 	}
 }
 
+func TestTokenHandlerAddsEmailToAccessToken(t *testing.T) {
+	t.Parallel()
+
+	event := fullEvent([]string{"customer"})
+	got, err := newHandler().Handle(context.Background(), event)
+	if err != nil {
+		t.Fatalf("Handle() error = %v", err)
+	}
+
+	accessClaims := got.Response.ClaimsAndScopeOverrideDetails.AccessTokenGeneration.ClaimsToAddOrOverride
+	if accessClaims[emailClaim] != "user@example.com" {
+		t.Fatalf("access token email claim = %v, want %q", accessClaims[emailClaim], "user@example.com")
+	}
+	if _, exists := got.Response.ClaimsAndScopeOverrideDetails.IDTokenGeneration.ClaimsToAddOrOverride[emailClaim]; exists {
+		t.Error("ID token email should not be overridden")
+	}
+}
+
+func TestTokenHandlerOmitsMissingEmail(t *testing.T) {
+	t.Parallel()
+
+	for _, email := range []string{"", "missing"} {
+		t.Run(email, func(t *testing.T) {
+			t.Parallel()
+
+			event := fullEvent([]string{"customer"})
+			if email == "missing" {
+				delete(event.Request.UserAttributes, emailClaim)
+			} else {
+				event.Request.UserAttributes[emailClaim] = email
+			}
+
+			got, err := newHandler().Handle(context.Background(), event)
+			if err != nil {
+				t.Fatalf("Handle() error = %v", err)
+			}
+			if _, exists := got.Response.ClaimsAndScopeOverrideDetails.AccessTokenGeneration.ClaimsToAddOrOverride[emailClaim]; exists {
+				t.Error("access token email claim should be omitted")
+			}
+		})
+	}
+}
+
 func TestTokenHandlerOmitsGroupsForNoMembership(t *testing.T) {
 	t.Parallel()
 
@@ -129,6 +172,9 @@ func TestTokenHandlerV2WireShape(t *testing.T) {
 	groupOverride := details["groupOverrideDetails"].(map[string]interface{})
 	if idClaims[groupsClaim] != "customer" || accessClaims[groupsClaim] != "customer" {
 		t.Fatal("groups claim is not present in both V2_0 token sections")
+	}
+	if accessClaims[emailClaim] != "user@example.com" {
+		t.Fatal("email claim is not present in the V2_0 access token section")
 	}
 	if !reflect.DeepEqual(groupOverride["groupsToOverride"], []interface{}{"customer"}) {
 		t.Fatalf("groupOverrideDetails.groupsToOverride = %#v", groupOverride["groupsToOverride"])

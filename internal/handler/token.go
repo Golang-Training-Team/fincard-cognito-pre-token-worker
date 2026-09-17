@@ -7,7 +7,10 @@ import (
 	"github.com/aws/aws-lambda-go/events"
 )
 
-const groupsClaim = "groups"
+const (
+	groupsClaim = "groups"
+	emailClaim  = "email"
+)
 
 type TokenHandler struct {
 	service *service.TokenService
@@ -41,6 +44,13 @@ func (h *TokenHandler) Handle(
 	} else {
 		delete(details.IDTokenGeneration.ClaimsToAddOrOverride, groupsClaim)
 		delete(details.AccessTokenGeneration.ClaimsToAddOrOverride, groupsClaim)
+	}
+
+	// Cognito includes user attributes such as email in ID tokens, but not in
+	// access tokens by default. API Gateway reads this claim from the access
+	// token and forwards it to services as X-User-Email.
+	if email := event.Request.UserAttributes[emailClaim]; email != "" {
+		details.AccessTokenGeneration.ClaimsToAddOrOverride[emailClaim] = email
 	}
 
 	return event, nil
