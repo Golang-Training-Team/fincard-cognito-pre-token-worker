@@ -1,0 +1,67 @@
+steps:
+  - label: ":mag: Lint"
+    key: "lint"
+    branches: "main feature/*"
+    agents: &default_agents
+      queue: "kasperdinh-server"
+    command: "bash ./scripts/ci/golangci-lint.sh"
+
+  - wait
+
+  - label: ":test_tube: Test"
+    key: "test"
+    branches: "main feature/*"
+    agents: *default_agents
+    command: "bash ./scripts/ci/test.sh"
+
+  - wait
+
+  - label: ":package: Build"
+    key: "build"
+    branches: "main feature/*"
+    agents: *default_agents
+    command: "bash ./scripts/ci/build.sh"
+    artifact_paths:
+      - "dist/*"
+
+  - wait
+
+  - label: ":aws: CDK Synth"
+    key: "synth"
+    branches: "main feature/*"
+    agents: *default_agents
+    command:
+      - "buildkite-agent artifact download 'dist/*' ."
+      - "bash ./scripts/ci/synth.sh dev"
+
+  - block: ":rocket: Release to DEV?"
+    key: "release-dev"
+    branches: "main feature/*"
+    depends_on: "synth"
+
+  - label: ":aws: Deploy DEV"
+    key: "deploy-dev"
+    branches: "main feature/*"
+    depends_on: "release-dev"
+    agents: *default_agents
+    command:
+      - "buildkite-agent artifact download 'dist/*' ."
+      - "bash ./scripts/ci/deploy.sh dev"
+    concurrency: 1
+    concurrency_group: "deploy-fincard-cognito-pre-token-worker-dev"
+
+  - block: ":rocket: Release to PROD?"
+    key: "release-prod"
+    branches: "main"
+    depends_on: "synth"
+
+  - label: ":aws: Deploy PROD"
+    key: "deploy-prod"
+    branches: "main"
+    depends_on: "release-prod"
+    agents: *default_agents
+    command:
+      - "buildkite-agent artifact download 'dist/*' ."
+      - "bash ./scripts/ci/deploy.sh prod"
+    concurrency: 1
+    concurrency_group: "deploy-fincard-cognito-pre-token-worker-prod"
