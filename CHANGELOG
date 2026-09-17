@@ -9,4 +9,5 @@ All notable changes to this project will be documented in this file.
 - Added a Cognito Pre Token Generation V2_0 Lambda that exposes native group membership through the `groups` claim in ID and access tokens.
 - Preserved Cognito's native group configuration and `cognito:groups` claim.
 - Added Go CDK infrastructure for the Lambda and scoped Cognito invocation permission.
+- Exported the Lambda ARN for the CloudFormation-owned Cognito User Pool trigger configuration.
 - Added Buildkite lint, test, package, synth, and gated deployment workflows.

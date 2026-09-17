@@ -40,8 +40,9 @@ func CreateResources(scope constructs.Construct, cfg *config.CreatorConfig) *Res
 		Value:       function.FunctionName(),
 	})
 	awscdk.NewCfnOutput(scope, jsii.String("FunctionArn"), &awscdk.CfnOutputProps{
-		Description: jsii.String("Lambda ARN to configure manually on the existing User Pool"),
+		Description: jsii.String("Pre Token Generation Lambda function ARN"),
 		Value:       function.FunctionArn(),
+		ExportName:  jsii.String(cfg.AppName + "-arn-" + cfg.Environment),
 	})
 
 	return &Resources{Function: function, UserPool: userPool}

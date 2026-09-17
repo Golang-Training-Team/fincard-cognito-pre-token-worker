@@ -71,25 +71,23 @@ bash scripts/ci/synth.sh dev
 bash scripts/ci/deploy.sh dev
 ```
 
-Use `prod` instead of `dev` for production. The stack creates only the Lambda, its basic logging role, and a Cognito-scoped invocation permission. It imports the existing pool ID through the environment-specific SSM parameter and never creates a User Pool.
+Use `prod` instead of `dev` for production. The stack creates only the Lambda, its basic logging role, and a Cognito-scoped invocation permission. It imports the existing pool ID through the environment-specific SSM parameter, exports the Lambda ARN for `fincard-infra`, and never creates a User Pool.
 
 ## Configure the existing User Pool
 
-Trigger attachment is deliberately manual because an imported CDK User Pool cannot safely be mutated with `AddTrigger`, and a partial `UpdateUserPool` request can reset omitted settings.
+The User Pool and its trigger configuration are owned by `fincard-infra`. This worker exports its Lambda ARN as:
 
-After deploying the stack:
+```text
+fincard-cognito-pre-token-worker-arn-<environment>
+```
 
-1. Open the existing FinCard User Pool in the Cognito console or its owning configuration system.
-2. Configure the deployed Lambda as the **Pre token generation** trigger.
-3. Select **Basic features + access token customization**, event version `V2_0`.
-4. Confirm all other User Pool settings and triggers remain unchanged.
-5. Do not use a partial `aws cognito-idp update-user-pool` command.
+The Cognito CloudFormation template imports this value and configures `PreTokenGenerationConfig` with event version `V2_0`. Deploy the worker stack before the corresponding Cognito stack so the export exists. Do not use a partial `aws cognito-idp update-user-pool` command because omitted pool settings can be reset.
 
-The stack outputs the function name and ARN needed for this association.
+For a new environment, deploy the base Cognito stack first so its User Pool ID is available in SSM, deploy this worker, and then update the Cognito stack with the trigger configuration.
 
 ## DEV verification
 
-1. Deploy the DEV worker and configure the existing DEV pool trigger as V2_0.
+1. Deploy the DEV worker, then deploy the DEV `fincard-infra` Cognito stack.
 2. Confirm the stack created no new Cognito User Pool.
 3. Authenticate a user in the `customer` group and obtain fresh tokens after the trigger is enabled.
 4. Decode the tokens locally and confirm both claims are present:
@@ -109,4 +107,4 @@ The stack outputs the function name and ARN needed for this association.
 
 ## Rollback
 
-Remove or restore the Pre Token Generation trigger association on the existing User Pool before deleting the worker stack. Confirm authentication still works and the remaining User Pool configuration is unchanged.
+Remove the Pre Token Generation trigger from `fincard-infra` and deploy that change before deleting the worker stack. CloudFormation prevents deletion of the worker ARN export while the Cognito stack imports it. Confirm authentication still works before removing the Lambda.

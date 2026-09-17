@@ -55,5 +55,9 @@ func TestWorkerStack(t *testing.T) {
 		}),
 	})
 	template.HasOutput(jsii.String("FunctionName"), map[string]interface{}{})
-	template.HasOutput(jsii.String("FunctionArn"), map[string]interface{}{})
+	template.HasOutput(jsii.String("FunctionArn"), map[string]interface{}{
+		"Export": map[string]interface{}{
+			"Name": "fincard-cognito-pre-token-worker-arn-dev",
+		},
+	})
 }
